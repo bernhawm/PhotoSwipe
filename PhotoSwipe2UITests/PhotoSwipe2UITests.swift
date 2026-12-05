@@ -2,38 +2,75 @@
 //  PhotoSwipe2UITests.swift
 //  PhotoSwipe2UITests
 //
-//  Created by Wade Bernhardt on 8/22/25.
+//  Launched with -uiTesting: clean settings, no photo library access (so the
+//  permission prompt never blocks the run).
 //
 
 import XCTest
 
 final class PhotoSwipe2UITests: XCTestCase {
+    private var app: XCUIApplication!
 
     override func setUpWithError() throws {
-        // Put setup code here. This method is called before the invocation of each test method in the class.
-
-        // In UI tests it is usually best to stop immediately when a failure occurs.
         continueAfterFailure = false
-
-        // In UI tests it’s important to set the initial state - such as interface orientation - required for your tests before they run. The setUp method is a good place to do this.
-    }
-
-    override func tearDownWithError() throws {
-        // Put teardown code here. This method is called after the invocation of each test method in the class.
+        app = XCUIApplication()
+        app.launchArguments = ["-uiTesting"]
+        app.launch()
     }
 
     @MainActor
-    func testExample() throws {
-        // UI tests must launch the application that they test.
-        let app = XCUIApplication()
-        app.launch()
+    func testHomeShowsTitleAndAccessPrompt() throws {
+        XCTAssertTrue(app.staticTexts["appTitle"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["allowAccessButton"].exists)
+        XCTAssertTrue(app.buttons["settingsButton"].exists)
+    }
 
-        // Use XCTAssert and related functions to verify your tests produce the correct results.
+    @MainActor
+    func testSettingsCanBeOpenedAndChanged() throws {
+        app.buttons["settingsButton"].tap()
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
+
+        let swap = app.switches["swapToggle"]
+        XCTAssertTrue(swap.waitForExistence(timeout: 2))
+        XCTAssertEqual(swap.value as? String, "0")
+        swap.switches.firstMatch.tap()
+        XCTAssertEqual(swap.value as? String, "1")
+
+        let haptics = app.switches["hapticsToggle"]
+        XCTAssertEqual(haptics.value as? String, "1")
+    }
+
+    @MainActor
+    func testPrivacyPolicyIsReachable() throws {
+        app.buttons["settingsButton"].tap()
+        let link = app.buttons["Privacy Policy"]
+        scrollIntoView(link)
+        link.tap()
+        XCTAssertTrue(app.staticTexts["The short version"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testResetAsksForConfirmation() throws {
+        app.buttons["settingsButton"].tap()
+        let reset = app.buttons["resetCleanButton"]
+        scrollIntoView(reset)
+        reset.tap()
+        XCTAssertTrue(app.buttons["Forget"].waitForExistence(timeout: 3))
+    }
+
+    /// Scrolls until the element is comfortably on screen, away from the home indicator.
+    @MainActor
+    private func scrollIntoView(_ element: XCUIElement) {
+        // Lists create rows lazily, so the element may not exist until it's scrolled near.
+        let limit = app.frame.maxY - 120
+        for _ in 0..<8 where !element.exists || !element.isHittable || element.frame.maxY > limit {
+            app.swipeUp()
+        }
+        XCTAssertTrue(element.isHittable)
     }
 
     @MainActor
     func testLaunchPerformance() throws {
-        // This measures how long it takes to launch your application.
         measure(metrics: [XCTApplicationLaunchMetric()]) {
             XCUIApplication().launch()
         }

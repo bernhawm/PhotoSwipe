@@ -1,2 +1,5 @@
-*/project.pbxproj
-/PhotoSwipe2.xcodeproj
+.DS_Store
+xcuserdata/
+build/
+DerivedData/
+*.xcresult

@@ -29,32 +29,9 @@
 		DFABB4AD2E59686900BBB202 /* PhotoSwipe2UITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = PhotoSwipe2UITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
-/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
-		DF5F07332E5AA4CF00790F75 /* Exceptions for "PhotoSwipe2UITests" folder in "PhotoSwipe2" target */ = {
-			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
-			membershipExceptions = (
-				PhotoSwipe2UITests.swift,
-				PhotoSwipe2UITestsLaunchTests.swift,
-			);
-			target = DFABB4932E59686800BBB202 /* PhotoSwipe2 */;
-		};
-		DF5F07342E5AA4CF00790F75 /* Exceptions for "PhotoSwipe2UITests" folder in "PhotoSwipe2UITests" target */ = {
-			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
-			membershipExceptions = (
-				PhotoSwipe2UITests.swift,
-				PhotoSwipe2UITestsLaunchTests.swift,
-			);
-			target = DFABB4AC2E59686900BBB202 /* PhotoSwipe2UITests */;
-		};
-/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
-
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		DF5F07302E5AA4CF00790F75 /* PhotoSwipe2UITests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
-			exceptions = (
-				DF5F07332E5AA4CF00790F75 /* Exceptions for "PhotoSwipe2UITests" folder in "PhotoSwipe2" target */,
-				DF5F07342E5AA4CF00790F75 /* Exceptions for "PhotoSwipe2UITests" folder in "PhotoSwipe2UITests" target */,
-			);
 			path = PhotoSwipe2UITests;
 			sourceTree = "<group>";
 		};
@@ -131,7 +108,6 @@
 			dependencies = (
 			);
 			fileSystemSynchronizedGroups = (
-				DF5F07302E5AA4CF00790F75 /* PhotoSwipe2UITests */,
 				DFABB4962E59686800BBB202 /* PhotoSwipe2 */,
 			);
 			name = PhotoSwipe2;
@@ -177,6 +153,9 @@
 			dependencies = (
 				DFABB4AF2E59686900BBB202 /* PBXTargetDependency */,
 			);
+			fileSystemSynchronizedGroups = (
+				DF5F07302E5AA4CF00790F75 /* PhotoSwipe2UITests */,
+			);
 			name = PhotoSwipe2UITests;
 			packageProductDependencies = (
 			);
@@ -192,7 +171,7 @@
 			attributes = {
 				BuildIndependentTargetsInParallel = 1;
 				LastSwiftUpdateCheck = 1640;
-				LastUpgradeCheck = 1640;
+				LastUpgradeCheck = 2720;
 				TargetAttributes = {
 					DFABB4932E59686800BBB202 = {
 						CreatedOnToolsVersion = 16.4;
@@ -342,12 +321,13 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 18.5;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
 				SDKROOT = iphoneos;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 			};
@@ -399,11 +379,12 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 18.5;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				SDKROOT = iphoneos;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_COMPILATION_MODE = wholemodule;
 				VALIDATE_PRODUCT = YES;
 			};
@@ -415,14 +396,15 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 7;
+				CURRENT_PROJECT_VERSION = 8;
 				DEVELOPMENT_TEAM = JD3P957DZB;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = PhoFlow;
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.photography";
-				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "This app needs access to delete photos you swipe left on.";
-				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "This app needs access to your photo library to let you swipe through and manage photos.";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "PhoFlow adds photos to the albums you choose. Nothing is uploaded.";
+				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "PhoFlow shows your photos so you can review, sort, favorite and delete them. Everything happens on your iPhone; nothing is uploaded.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
@@ -431,7 +413,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.2;
+				MARKETING_VERSION = 2.0;
 				NEW_SETTING = "";
 				PRODUCT_BUNDLE_IDENTIFIER = com.wabu.PhoFlow;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -447,14 +429,15 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 7;
+				CURRENT_PROJECT_VERSION = 8;
 				DEVELOPMENT_TEAM = JD3P957DZB;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = PhoFlow;
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.photography";
-				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "This app needs access to delete photos you swipe left on.";
-				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "This app needs access to your photo library to let you swipe through and manage photos.";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "PhoFlow adds photos to the albums you choose. Nothing is uploaded.";
+				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "PhoFlow shows your photos so you can review, sort, favorite and delete them. Everything happens on your iPhone; nothing is uploaded.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
@@ -463,7 +446,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.2;
+				MARKETING_VERSION = 2.0;
 				NEW_SETTING = "";
 				PRODUCT_BUNDLE_IDENTIFIER = com.wabu.PhoFlow;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -480,7 +463,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 18.5;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.wabu.PhotoSwipe2Tests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -498,7 +481,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 18.5;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.wabu.PhotoSwipe2Tests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
