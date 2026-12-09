@@ -21,6 +21,10 @@ struct SwipeCard: View {
     let labels: [SwipeDirection: SwipeLabel]
     /// Set by the on-screen buttons to play the same fly-away animation as a swipe.
     @Binding var pendingSwipe: SwipeDirection?
+    /// Smaller badges and stamp, for when several cards share the screen.
+    var isCompact = false
+    /// Told when a drag starts and stops, so the parent can lift this card above its neighbours.
+    var onDragging: ((Bool) -> Void)? = nil
     let onSwipe: (SwipeDirection) -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -28,15 +32,23 @@ struct SwipeCard: View {
     @State private var offset: CGSize = .zero
     @State private var isLeaving = false
     @State private var showVideo = false
+    @State private var playingLive = false
+    @State private var isDragging = false
 
     var body: some View {
         GeometryReader { geometry in
             ZStack {
                 RoundedRectangle(cornerRadius: 20, style: .continuous)
                     .fill(Color(.secondarySystemBackground))
-                AssetFullImage(asset: asset)
-                    .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-                    .padding(6)
+                Group {
+                    if playingLive {
+                        LivePhotoPlayer(asset: asset) { playingLive = false }
+                    } else {
+                        AssetFullImage(asset: asset)
+                    }
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .padding(6)
                 if asset.mediaType == .video {
                     PlayButton { showVideo = true }
                 }
@@ -45,6 +57,7 @@ struct SwipeCard: View {
             }
             .shadow(color: .black.opacity(0.18), radius: 10, y: 4)
             .offset(offset)
+            .opacity(isLeaving && isCompact ? 0 : 1)
             .rotationEffect(reduceMotion ? .zero : .degrees(Double(offset.width / 22)), anchor: .bottom)
             .gesture(dragGesture(size: geometry.size))
             .onChange(of: pendingSwipe) { _, direction in
@@ -68,6 +81,9 @@ struct SwipeCard: View {
             if asset.mediaType == .video {
                 Button("Play video") { showVideo = true }
             }
+            if isLivePhoto {
+                Button("Play Live Photo") { playingLive = true }
+            }
         }
     }
 
@@ -78,14 +94,16 @@ struct SwipeCard: View {
 
     // MARK: Overlays
 
+    private var isLivePhoto: Bool { asset.mediaSubtypes.contains(.photoLive) }
+
     private var badges: some View {
         VStack {
             HStack(spacing: 6) {
-                if asset.mediaSubtypes.contains(.photoLive) {
-                    badge("LIVE", systemImage: "livephoto")
+                if isLivePhoto {
+                    LiveBadgeButton(isPlaying: playingLive) { playingLive = true }
                 }
                 if asset.isFavorite {
-                    badge("Favorite", systemImage: "heart.fill")
+                    badge(isCompact ? nil : "Favorite", systemImage: "heart.fill")
                 }
                 Spacer()
                 if asset.mediaType == .video {
@@ -94,12 +112,19 @@ struct SwipeCard: View {
             }
             Spacer()
         }
-        .padding(16)
+        .padding(isCompact ? 10 : 16)
         .accessibilityHidden(true)
     }
 
-    private func badge(_ text: String, systemImage: String) -> some View {
-        Label(text, systemImage: systemImage)
+    @ViewBuilder
+    private func badge(_ text: String?, systemImage: String) -> some View {
+        Group {
+            if let text {
+                Label(text, systemImage: systemImage)
+            } else {
+                Image(systemName: systemImage)
+            }
+        }
             .font(.caption.weight(.semibold))
             .foregroundStyle(.white)
             .padding(.horizontal, 8)
@@ -116,7 +141,7 @@ struct SwipeCard: View {
                 RoundedRectangle(cornerRadius: 20, style: .continuous)
                     .fill(label.color.opacity(0.25 * amount))
                 Label(label.title.uppercased(), systemImage: label.systemImage)
-                    .font(.title.weight(.heavy))
+                    .font(isCompact ? .headline.weight(.heavy) : .title.weight(.heavy))
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
                     .foregroundStyle(.white)
@@ -141,14 +166,21 @@ struct SwipeCard: View {
         DragGesture(minimumDistance: 10)
             .onChanged { value in
                 guard !isLeaving else { return }
+                if !isDragging {
+                    isDragging = true
+                    onDragging?(true)
+                }
                 offset = value.translation
             }
             .onEnded { value in
+                isDragging = false
                 guard !isLeaving else { return }
                 if let direction = SwipeDirection.resolve(translation: value.translation, predictedEnd: value.predictedEndTranslation),
                    labels[direction] != nil {
+                    // Stays lifted while it flies away; the parent drops it once the swipe lands.
                     commit(direction, size: size)
                 } else {
+                    onDragging?(false)
                     withAnimation(reduceMotion ? .easeOut(duration: 0.15) : .spring(response: 0.35, dampingFraction: 0.7)) {
                         offset = .zero
                     }

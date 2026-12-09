@@ -13,13 +13,16 @@ struct CleanSwipeView: View {
 
     @State private var session: CleanSession
     @State private var pendingSwipe: SwipeDirection?
-    @State private var showDetails = false
+    @State private var detailsAsset: PHAsset?
+    /// The grid card being dragged, drawn above its neighbours.
+    @State private var activeSlot: Int?
 
     init(scope: ReviewScope, includeReviewed: Bool) {
         _session = State(initialValue: CleanSession(scope: scope, includeReviewed: includeReviewed))
     }
 
     private var swapped: Bool { settings.swapCleanDirections }
+    private var layout: CleanLayout { settings.cleanLayout }
 
     private var labels: [SwipeDirection: SwipeLabel] {
         Dictionary(uniqueKeysWithValues: SwipeDirection.allCases.map {
@@ -37,12 +40,15 @@ struct CleanSwipeView: View {
             case .empty:
                 finishedView(nothingToReview: true)
             case .ready:
-                if let asset = session.current {
+                if session.queue.isFinished {
+                    finishedView(nothingToReview: false)
+                } else if layout == .single, let asset = session.current {
                     progressHeader
                     cardStack(asset)
                     if settings.showActionButtons { actionBar }
                 } else {
-                    finishedView(nothingToReview: false)
+                    progressHeader
+                    cardGrid
                 }
             }
         }
@@ -61,6 +67,8 @@ struct CleanSwipeView: View {
                 .disabled(!session.queue.canUndo)
                 .accessibilityIdentifier("undoButton")
 
+                layoutMenu
+
                 NavigationLink(value: Route.pendingDeletion) {
                     Label("To Delete: \(reviews.pendingDeletion.count)", systemImage: "trash")
                         .labelStyle(.titleAndIcon)
@@ -69,11 +77,99 @@ struct CleanSwipeView: View {
                 .accessibilityIdentifier("pendingButton")
             }
         }
-        .task { await session.load(reviews: reviews, order: settings.order) }
+        .task {
+            session.setSlotCount(layout.count)
+            await session.load(reviews: reviews, order: settings.order)
+        }
+        .onChange(of: layout) { _, layout in
+            activeSlot = nil
+            withAnimation(reduceMotion ? nil : .spring(response: 0.3)) {
+                session.setSlotCount(layout.count)
+            }
+        }
         .onDisappear { reviews.flush() }
         .errorAlert($session.errorMessage)
-        .sheet(isPresented: $showDetails) {
-            if let asset = session.current { AssetPreviewSheet(asset: asset) }
+        .sheet(isPresented: Binding(get: { detailsAsset != nil }, set: { if !$0 { detailsAsset = nil } })) {
+            if let detailsAsset { AssetPreviewSheet(asset: detailsAsset) }
+        }
+    }
+
+    // MARK: Layout
+
+    private var layoutMenu: some View {
+        Menu {
+            Picker("Photos on Screen", selection: Binding(get: { settings.cleanLayout }, set: { settings.cleanLayout = $0 })) {
+                ForEach(CleanLayout.allCases) { option in
+                    Label(option.title, systemImage: option.systemImage).tag(option)
+                }
+            }
+        } label: {
+            Label("Photos on Screen", systemImage: layout.systemImage)
+        }
+        .accessibilityLabel("Photos on screen: \(layout.title)")
+        .accessibilityIdentifier("layoutButton")
+    }
+
+    /// Two or four photos, each swiped on its own. A swiped photo's spot is
+    /// refilled from the queue while the others stay put.
+    private var cardGrid: some View {
+        let rows: [[Int]] = layout == .four ? [[0, 1], [2, 3]] : [[0], [1]]
+        return VStack(spacing: 10) {
+            ForEach(rows, id: \.self) { row in
+                HStack(spacing: 10) {
+                    ForEach(row, id: \.self) { index in
+                        slotCell(index)
+                            .zIndex(activeSlot == index ? 1 : 0)
+                    }
+                }
+                .zIndex(row.contains { $0 == activeSlot } ? 1 : 0)
+            }
+        }
+        .frame(maxHeight: .infinity)
+        .padding(.bottom, 4)
+    }
+
+    @ViewBuilder
+    private func slotCell(_ index: Int) -> some View {
+        if session.queue.slots.indices.contains(index), let asset = session.queue.slots[index] {
+            SwipeCard(
+                asset: asset,
+                labels: labels,
+                pendingSwipe: .constant(nil),
+                isCompact: true,
+                onDragging: { dragging in
+                    if dragging { activeSlot = index } else if activeSlot == index { activeSlot = nil }
+                }
+            ) { direction in
+                if activeSlot == index { activeSlot = nil }
+                withAnimation(reduceMotion ? nil : .spring(response: 0.3)) {
+                    session.apply(CleanAction.forDirection(direction, swapped: swapped), slot: index, reviews: reviews)
+                }
+            }
+            .id(asset.localIdentifier)
+            .onTapGesture(count: 2) { detailsAsset = asset }
+            .overlay(alignment: .bottom) {
+                if let date = AssetText.shortDate(asset) {
+                    Text(date)
+                        .font(.caption2.weight(.medium))
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(.regularMaterial, in: Capsule())
+                        .padding(.bottom, 10)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
+            }
+        } else {
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .strokeBorder(Color.secondary.opacity(0.3), style: StrokeStyle(lineWidth: 1.5, dash: [6]))
+                .overlay {
+                    Text("Nothing left")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+                .padding(6)
+                .accessibilityHidden(true)
         }
     }
 
@@ -89,7 +185,7 @@ struct CleanSwipeView: View {
                     countLabel(.favorite)
                 }
             }
-            ProgressView(value: Double(session.queue.position), total: Double(max(1, session.queue.items.count)))
+            ProgressView(value: Double(session.queue.reviewedCount), total: Double(max(1, session.queue.total)))
                 .accessibilityHidden(true)
         }
         .accessibilityElement(children: .combine)
@@ -119,7 +215,7 @@ struct CleanSwipeView: View {
                 }
             }
             .id(asset.localIdentifier)
-            .onTapGesture(count: 2) { showDetails = true }
+            .onTapGesture(count: 2) { detailsAsset = asset }
         }
         .frame(maxHeight: .infinity)
         .overlay(alignment: .bottom) {

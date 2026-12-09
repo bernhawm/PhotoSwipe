@@ -71,6 +71,12 @@ enum PhotoKit {
         case .selfies:
             guard let album = smartAlbum(.smartAlbumSelfPortraits) else { return [] }
             result = PHAsset.fetchAssets(in: album, options: options)
+        case .longVideos:
+            options.predicate = NSPredicate(format: "mediaType == %d AND duration >= %f", video, SmartCategory.longVideoSeconds)
+            result = PHAsset.fetchAssets(with: options)
+        case .category(let category):
+            guard let album = smartAlbum(category.albumSubtype) else { return [] }
+            result = PHAsset.fetchAssets(in: album, options: options)
         case .album(let id, _):
             guard let album = album(withID: id) else { return [] }
             result = PHAsset.fetchAssets(in: album, options: options)
@@ -103,6 +109,9 @@ enum PhotoKit {
         options.predicate = NSPredicate(format: "mediaType == %d OR mediaType == %d", PHAssetMediaType.image.rawValue, PHAssetMediaType.video.rawValue)
         let result = PHAsset.fetchAssets(with: options)
         let selfies = selfieIDs()
+        let categoryIDs = SmartCategory.allCases.map { category in
+            (category, smartAlbum(category.albumSubtype).map(ids(in:)) ?? [])
+        }.filter { !$0.1.isEmpty }
         var infos: [AssetInfo] = []
         infos.reserveCapacity(result.count)
         result.enumerateObjects { asset, _, _ in
@@ -112,7 +121,9 @@ enum PhotoKit {
                 kind: asset.mediaType == .video ? .video : .photo,
                 isScreenshot: asset.mediaSubtypes.contains(.photoScreenshot),
                 isLivePhoto: asset.mediaSubtypes.contains(.photoLive),
-                isSelfie: selfies.contains(asset.localIdentifier)
+                isSelfie: selfies.contains(asset.localIdentifier),
+                duration: asset.duration,
+                categories: Set(categoryIDs.filter { $0.1.contains(asset.localIdentifier) }.map(\.0))
             ))
         }
         return infos
@@ -362,4 +373,21 @@ enum PhotoKit {
 /// Carries a new item's ID out of a PhotoKit change block.
 private final class IDBox: @unchecked Sendable {
     var value: String?
+}
+
+extension SmartCategory {
+    /// The Photos smart album this category comes from.
+    var albumSubtype: PHAssetCollectionSubtype {
+        switch self {
+        case .portraits: .smartAlbumDepthEffect
+        case .panoramas: .smartAlbumPanoramas
+        case .bursts: .smartAlbumBursts
+        case .screenRecordings: .smartAlbumScreenRecordings
+        case .slowMo: .smartAlbumSlomoVideos
+        case .timeLapses: .smartAlbumTimelapses
+        case .longExposures: .smartAlbumLongExposures
+        case .animated: .smartAlbumAnimated
+        case .raw: .smartAlbumRAW
+        }
+    }
 }

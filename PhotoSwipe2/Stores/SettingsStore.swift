@@ -14,6 +14,7 @@ enum SettingsKeys {
     static let order = "reviewOrder"
     static let skipInAlbums = "skipPhotosInAlbums"
     static let sortTargets = "sortTargets"
+    static let cleanLayout = "cleanLayout"
     /// Album titles saved by version 1.2 for the three swipe groups.
     static let legacyGroupNames = "SavedGroupNames"
 }
@@ -35,6 +36,8 @@ final class SettingsStore {
     var swapCleanDirections: Bool { didSet { defaults.set(swapCleanDirections, forKey: SettingsKeys.swapClean) } }
     /// On-screen buttons under the card, for anyone who can't or would rather not swipe.
     var showActionButtons: Bool { didSet { defaults.set(showActionButtons, forKey: SettingsKeys.showButtons) } }
+    /// How many photos Clean Up shows at once.
+    var cleanLayout: CleanLayout { didSet { defaults.set(cleanLayout.rawValue, forKey: SettingsKeys.cleanLayout) } }
     var order: ReviewOrder { didSet { defaults.set(order.rawValue, forKey: SettingsKeys.order) } }
     /// Sort mode skips photos that are already in one of your albums.
     var skipPhotosInAlbums: Bool { didSet { defaults.set(skipPhotosInAlbums, forKey: SettingsKeys.skipInAlbums) } }
@@ -49,6 +52,7 @@ final class SettingsStore {
         swapCleanDirections = defaults.bool(forKey: SettingsKeys.swapClean)
         showActionButtons = defaults.object(forKey: SettingsKeys.showButtons) as? Bool ?? true
         order = Self.value(defaults, SettingsKeys.order, default: .newestFirst)
+        cleanLayout = Self.value(defaults, SettingsKeys.cleanLayout, default: .single)
         skipPhotosInAlbums = defaults.object(forKey: SettingsKeys.skipInAlbums) as? Bool ?? true
         if let data = defaults.data(forKey: SettingsKeys.sortTargets),
            let saved = try? JSONDecoder().decode([String: SortTarget].self, from: data) {

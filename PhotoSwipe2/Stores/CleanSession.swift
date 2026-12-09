@@ -3,6 +3,7 @@
 //  PhotoSwipe2
 //
 //  One run of Clean Up: swipe to keep, delete, favorite or skip.
+//  Shows one photo, or several side by side that are each swiped on their own.
 //
 
 import Photos
@@ -15,15 +16,18 @@ final class CleanSession {
     let scope: ReviewScope
     let includeReviewed: Bool
     private(set) var phase: Phase = .loading
-    private(set) var queue = ReviewQueue<PHAsset, CleanAction>()
+    private(set) var queue = SlotQueue<PHAsset, CleanAction>()
     var errorMessage: String?
+    @ObservationIgnored private var slotCount: Int
 
-    init(scope: ReviewScope, includeReviewed: Bool) {
+    init(scope: ReviewScope, includeReviewed: Bool, slotCount: Int = 1) {
         self.scope = scope
         self.includeReviewed = includeReviewed
+        self.slotCount = slotCount
     }
 
-    var current: PHAsset? { queue.current }
+    /// The photo in the first slot: the only one when showing a single photo.
+    var current: PHAsset? { queue.slots.first ?? nil }
     var next: PHAsset? { queue.upcoming(1).first }
 
     func count(of action: CleanAction) -> Int {
@@ -37,13 +41,19 @@ final class CleanSession {
         let assets = await Task.detached(priority: .userInitiated) {
             PhotoKit.assets(for: scope, order: order).filter { !skip.contains($0.localIdentifier) }
         }.value
-        queue = ReviewQueue(assets)
+        queue = SlotQueue(assets, slotCount: slotCount)
         phase = assets.isEmpty ? .empty : .ready
         preloadUpcoming()
     }
 
-    func apply(_ action: CleanAction, reviews: ReviewStore) {
-        guard let asset = queue.current else { return }
+    func setSlotCount(_ count: Int) {
+        slotCount = count
+        queue.resize(to: count)
+        preloadUpcoming()
+    }
+
+    func apply(_ action: CleanAction, slot: Int = 0, reviews: ReviewStore) {
+        guard queue.slots.indices.contains(slot), let asset = queue.slots[slot] else { return }
         let id = asset.localIdentifier
         switch action {
         case .keep:
@@ -60,7 +70,7 @@ final class CleanSession {
         case .skip:
             break
         }
-        queue.advance(with: action)
+        queue.resolve(slot: slot, with: action)
         preloadUpcoming()
     }
 
@@ -76,6 +86,6 @@ final class CleanSession {
     }
 
     private func preloadUpcoming() {
-        AssetImages.preload(Array(queue.upcoming(3)))
+        AssetImages.preload(queue.upcoming(slotCount + 2))
     }
 }

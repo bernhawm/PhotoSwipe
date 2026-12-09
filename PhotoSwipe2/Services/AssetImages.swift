@@ -61,6 +61,23 @@ enum AssetImages {
     }
 }
 
+extension AssetImages {
+    /// Loads the moving part of a Live Photo. Downloads from iCloud if needed.
+    static func livePhoto(for asset: PHAsset, size: CGSize = cardSize) async -> PHLivePhoto? {
+        let options = PHLivePhotoRequestOptions()
+        options.deliveryMode = .highQualityFormat
+        options.isNetworkAccessAllowed = true
+        let once = ResumeOnce()
+        return await withCheckedContinuation { continuation in
+            manager.requestLivePhoto(for: asset, targetSize: size, contentMode: .aspectFit, options: options) { livePhoto, info in
+                // PhotoKit may first hand back a low-quality version; wait for the final one.
+                if (info?[PHImageResultIsDegradedKey] as? Bool) == true { return }
+                if once.claim() { continuation.resume(returning: livePhoto) }
+            }
+        }
+    }
+}
+
 /// Makes sure a continuation is resumed only once, even if PhotoKit calls back twice.
 private final class ResumeOnce: @unchecked Sendable {
     private let lock = NSLock()
@@ -85,6 +102,11 @@ enum AssetText {
 
     static func date(_ asset: PHAsset) -> String? {
         asset.creationDate.map { dateFormatter.string(from: $0) }
+    }
+
+    /// Just the day, for small cards: "Jun 3, 2025".
+    static func shortDate(_ asset: PHAsset) -> String? {
+        asset.creationDate?.formatted(date: .abbreviated, time: .omitted)
     }
 
     static func duration(_ seconds: TimeInterval) -> String {

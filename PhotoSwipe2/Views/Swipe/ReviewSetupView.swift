@@ -11,6 +11,9 @@ import SwiftUI
 struct ReviewSetupView: View {
     let mode: ReviewMode
 
+    /// Months shown before "Show More": the two most recent.
+    private static let collapsedMonths = 2
+
     @Environment(SettingsStore.self) private var settings
     @Environment(ReviewStore.self) private var reviews
     @Environment(PhotoLibrary.self) private var library
@@ -50,19 +53,38 @@ struct ReviewSetupView: View {
                 }
             }
 
+            if let summary {
+                let more = ReviewScope.moreScopes.filter { summary.count(for: $0).total > 0 }
+                if !more.isEmpty {
+                    Section {
+                        ForEach(more) { scopeRow($0) }
+                    } header: {
+                        Text("More Categories")
+                    } footer: {
+                        Text("Only kinds of photo you have are listed. Long Videos are a minute or longer.")
+                    }
+                }
+            }
+
             Section("By Month") {
                 if let summary {
                     let months = summary.sortedMonths
                     if months.isEmpty {
                         Text("No photos yet").foregroundStyle(.secondary)
                     }
-                    ForEach(showAllMonths ? months : Array(months.prefix(12))) { month in
+                    ForEach(showAllMonths ? months : Array(months.prefix(Self.collapsedMonths))) { month in
                         scopeRow(.month(month))
                     }
-                    if months.count > 12 {
-                        Button(showAllMonths ? "Show Fewer Months" : "Show All \(months.count) Months") {
+                    if months.count > Self.collapsedMonths {
+                        Button {
                             withAnimation { showAllMonths.toggle() }
+                        } label: {
+                            Label(
+                                showAllMonths ? "Show Fewer Months" : "Show \(months.count - Self.collapsedMonths) More Months",
+                                systemImage: showAllMonths ? "chevron.up" : "ellipsis"
+                            )
                         }
+                        .accessibilityIdentifier("toggleMonthsButton")
                     }
                 } else {
                     HStack {
