@@ -128,6 +128,83 @@ struct ReviewQueueTests {
     }
 }
 
+// MARK: - Slot queue (several photos on screen)
+
+struct SlotQueueTests {
+    @Test func fillsSlotsAndRefillsOnlyTheOneDecided() {
+        var queue = SlotQueue<String, Int>(["a", "b", "c", "d", "e"], slotCount: 2)
+        #expect(queue.slots == ["a", "b"])
+        #expect(queue.remaining == 5)
+        #expect(queue.upcoming(2) == ["c", "d"])
+        queue.resolve(slot: 1, with: 1)
+        #expect(queue.slots == ["a", "c"])
+        queue.resolve(slot: 0, with: 2)
+        #expect(queue.slots == ["d", "c"])
+        #expect(queue.reviewedCount == 2)
+        #expect(queue.remaining == 3)
+    }
+
+    @Test func emptySlotsWhenQueueRunsOut() {
+        var queue = SlotQueue<String, Int>(["a", "b", "c"], slotCount: 4)
+        #expect(queue.slots == ["a", "b", "c", nil])
+        queue.resolve(slot: 1, with: 1)
+        #expect(queue.slots == ["a", nil, "c", nil])
+        #expect(queue.resolve(slot: 1, with: 1) == nil) // nothing there
+        queue.resolve(slot: 0, with: 1)
+        queue.resolve(slot: 2, with: 1)
+        #expect(queue.isFinished)
+    }
+
+    @Test func undoPutsPhotoBackWhereItWas() throws {
+        var queue = SlotQueue<String, Int>(["a", "b", "c", "d"], slotCount: 2)
+        queue.resolve(slot: 1, with: 7) // b -> c
+        queue.resolve(slot: 0, with: 8) // a -> d
+        let undoneLast = queue.undo()
+        let undone = try #require(undoneLast)
+        #expect(undone.item == "a" && undone.outcome == 8)
+        #expect(queue.slots == ["a", "c"])
+        #expect(queue.upcoming(1) == ["d"])
+        _ = queue.undo()
+        #expect(queue.slots == ["a", "b"])
+        #expect(queue.upcoming(2) == ["c", "d"])
+        #expect(!queue.canUndo)
+    }
+
+    @Test func singleSlotBehavesLikeAPlainQueue() {
+        var queue = SlotQueue<Int, Bool>([1, 2, 3])
+        queue.resolve(slot: 0, with: true)
+        queue.resolve(slot: 0, with: false)
+        #expect(queue.slots == [3])
+        _ = queue.undo()
+        #expect(queue.slots == [2])
+        #expect(queue.upcoming(1) == [3])
+    }
+
+    @Test func resizeKeepsOrderAndUndoStillWorks() throws {
+        var queue = SlotQueue<String, Int>(["a", "b", "c", "d", "e", "f"], slotCount: 4)
+        queue.resolve(slot: 3, with: 1) // d -> e
+        queue.resize(to: 1)
+        #expect(queue.slots == ["a"])
+        #expect(queue.upcoming(4) == ["b", "c", "e", "f"])
+        // e (d's replacement) is off screen now; d still comes back.
+        let undoneLast = queue.undo()
+        let undone = try #require(undoneLast)
+        #expect(undone.item == "d")
+        #expect(queue.slots == ["d"])
+        #expect(queue.upcoming(5) == ["a", "e", "b", "c", "f"])
+        #expect(queue.remaining == 6)
+        queue.resize(to: 4)
+        #expect(queue.slots.compactMap { $0 }.count == 4)
+        #expect(queue.remaining == 6)
+    }
+
+    @Test func emptyQueue() {
+        let queue = SlotQueue<String, Int>(slotCount: 2)
+        #expect(queue.isEmpty && queue.isFinished)
+        #expect(queue.slots == [nil, nil])
+    }
+}
+
 // MARK: - Review log
 
 struct ReviewLogTests {
@@ -397,11 +474,18 @@ struct MonthKeyTests {
             AssetInfo(id: "2", date: date(2026, 11, 2), kind: .video),
             AssetInfo(id: "3", date: date(2020, 12, 5), kind: .photo, isLivePhoto: true, isSelfie: true),
             AssetInfo(id: "4", date: nil, kind: .photo),
+            AssetInfo(id: "5", date: nil, kind: .video, duration: 95, categories: [.slowMo]),
+            AssetInfo(id: "6", date: nil, kind: .photo, categories: [.portraits, .bursts]),
         ]
         let summary = LibrarySummary.build(from: infos, reviewed: ["1"], today: today, calendar: calendar)
-        #expect(summary.count(for: .everything) == ScopeCount(total: 4, remaining: 3))
-        #expect(summary.count(for: .photos) == ScopeCount(total: 3, remaining: 2))
-        #expect(summary.count(for: .videos) == ScopeCount(total: 1, remaining: 1))
+        #expect(summary.count(for: .everything) == ScopeCount(total: 6, remaining: 5))
+        #expect(summary.count(for: .photos) == ScopeCount(total: 4, remaining: 3))
+        #expect(summary.count(for: .videos) == ScopeCount(total: 2, remaining: 2))
+        #expect(summary.count(for: .longVideos).total == 1)
+        #expect(summary.count(for: .category(.slowMo)).total == 1)
+        #expect(summary.count(for: .category(.portraits)).total == 1)
+        #expect(summary.count(for: .category(.bursts)).total == 1)
+        #expect(summary.count(for: .category(.panoramas)).total == 0)
         #expect(summary.count(for: .screenshots) == ScopeCount(total: 1, remaining: 0))
         #expect(summary.count(for: .selfies).total == 1)
         #expect(summary.count(for: .livePhotos).total == 1)
@@ -411,7 +495,7 @@ struct MonthKeyTests {
     }
 
     @Test func scopeIdentifiersAreUnique() {
-        let scopes = ReviewScope.quickScopes + [.month(MonthKey(year: 2024, month: 1)), .album(id: "x", title: "X")]
+        let scopes = ReviewScope.countedScopes + [.month(MonthKey(year: 2024, month: 1)), .album(id: "x", title: "X")]
         #expect(Set(scopes.map(\.id)).count == scopes.count)
     }
 

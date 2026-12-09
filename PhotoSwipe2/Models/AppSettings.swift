@@ -71,3 +71,34 @@ enum ReviewOrder: String, CaseIterable, Identifiable {
         }
     }
 }
+
+/// How many photos Clean Up shows at once, each swiped on its own.
+enum CleanLayout: String, CaseIterable, Identifiable {
+    case single, two, four
+
+    var id: String { rawValue }
+
+    var count: Int {
+        switch self {
+        case .single: 1
+        case .two: 2
+        case .four: 4
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .single: "One Photo"
+        case .two: "Two Photos"
+        case .four: "Four Photos"
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .single: "rectangle"
+        case .two: "rectangle.split.1x2"
+        case .four: "square.grid.2x2"
+        }
+    }
+}

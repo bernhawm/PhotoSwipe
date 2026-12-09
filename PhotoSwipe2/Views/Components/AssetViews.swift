@@ -7,6 +7,7 @@
 
 import AVKit
 import Photos
+import PhotosUI
 import SwiftUI
 
 /// A square thumbnail that fills its frame.
@@ -79,6 +80,90 @@ struct AssetFullImage: View {
     }
 }
 
+/// Plays a Live Photo once, with sound, then calls `onFinished`.
+/// Shows the still photo while the Live Photo loads.
+struct LivePhotoPlayer: View {
+    let asset: PHAsset
+    let onFinished: () -> Void
+
+    @State private var livePhoto: PHLivePhoto?
+
+    var body: some View {
+        ZStack {
+            AssetFullImage(asset: asset)
+            if let livePhoto {
+                LivePhotoRepresentable(livePhoto: livePhoto, onFinished: onFinished)
+            }
+        }
+        .task(id: asset.localIdentifier) {
+            livePhoto = await AssetImages.livePhoto(for: asset)
+            if livePhoto == nil { onFinished() }
+        }
+        .accessibilityLabel("Playing Live Photo")
+    }
+}
+
+private struct LivePhotoRepresentable: UIViewRepresentable {
+    let livePhoto: PHLivePhoto
+    let onFinished: () -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator(onFinished: onFinished) }
+
+    func makeUIView(context: Context) -> PHLivePhotoView {
+        let view = PHLivePhotoView()
+        view.contentMode = .scaleAspectFit
+        view.isMuted = false
+        view.delegate = context.coordinator
+        view.livePhoto = livePhoto
+        view.startPlayback(with: .full)
+        return view
+    }
+
+    func updateUIView(_ view: PHLivePhotoView, context: Context) {
+        context.coordinator.onFinished = onFinished
+    }
+
+    static func dismantleUIView(_ view: PHLivePhotoView, coordinator: Coordinator) {
+        view.stopPlayback()
+    }
+
+    final class Coordinator: NSObject, PHLivePhotoViewDelegate {
+        var onFinished: () -> Void
+
+        init(onFinished: @escaping () -> Void) {
+            self.onFinished = onFinished
+        }
+
+        func livePhotoView(_ livePhotoView: PHLivePhotoView, didEndPlaybackWith playbackStyle: PHLivePhotoViewPlaybackStyle) {
+            onFinished()
+        }
+    }
+}
+
+/// The LIVE badge, as a button that plays the Live Photo.
+struct LiveBadgeButton: View {
+    let isPlaying: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Label("LIVE", systemImage: isPlaying ? "livephoto.play" : "livephoto")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+                .background(.black.opacity(isPlaying ? 0.8 : 0.55), in: Capsule())
+                // A bigger hit area than the badge itself, so it's easy to tap.
+                .padding(8)
+                .contentShape(Rectangle())
+                .padding(-8)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Play Live Photo")
+        .accessibilityIdentifier("playLiveButton")
+    }
+}
+
 /// Plays a video from the library.
 struct VideoPlayerSheet: View {
     let asset: PHAsset
@@ -119,10 +204,17 @@ struct AssetPreviewSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var scale: CGFloat = 1
     @State private var showVideo = false
+    @State private var playingLive = false
 
     var body: some View {
         NavigationStack {
-            AssetFullImage(asset: asset)
+            Group {
+                if playingLive {
+                    LivePhotoPlayer(asset: asset) { playingLive = false }
+                } else {
+                    AssetFullImage(asset: asset)
+                }
+            }
                 .scaleEffect(scale)
                 .gesture(
                     MagnifyGesture()
@@ -132,6 +224,12 @@ struct AssetPreviewSheet: View {
                 .overlay {
                     if asset.mediaType == .video {
                         PlayButton { showVideo = true }
+                    }
+                }
+                .overlay(alignment: .topLeading) {
+                    if asset.mediaSubtypes.contains(.photoLive) {
+                        LiveBadgeButton(isPlaying: playingLive) { playingLive = true }
+                            .padding()
                     }
                 }
                 .navigationTitle(AssetText.date(asset) ?? AssetText.kind(asset))
